@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nuqtali ko’z — B.H</title>
+<style>
+:root{--bg:#f4f2ee;--ink:#15171a;color-scheme:light dark}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0d0f12;--ink:#e9e6df}}
+:root[data-theme="dark"]{--bg:#0d0f12;--ink:#e9e6df}
+html,body{height:100%;margin:0}
+body{background:var(--bg);overflow:hidden;font-family:system-ui,sans-serif}
+canvas{width:100%;height:100%;display:block;cursor:pointer}
+.hint{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;font-size:14px;color:var(--ink);opacity:.5}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hint">Ko’zni yumish yoki ochish uchun bosing. Enter bossangiz ko’z parchalanadi. Yozuv chiqqach Enter yoki bosish qaytadan boshlaydi</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),TAU=Math.PI*2,D=Math.PI/180;
+const TEXT='B.H'; // <-- yozuvni shu yerda o'zgartiring
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rnd=rng(11);
+let W,H,dpr,S,r0,cx,cy,ink='#000',phase=0; // phase: 0 ko'z, 1 parchalanish, 2 yozuv
+function resize(){dpr=window.devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;S=Math.min(W*0.4,H*0.9,430);r0=Math.max(1,S*0.0055);cx=W/2;cy=H/2+S*0.05}
+function theme(){try{ink=getComputedStyle(document.documentElement).getPropertyValue('--ink').trim()||ink}catch(e){}}
+resize();theme();
+addEventListener('resize',()=>{resize();if(phase>0)restart()});
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme)}catch(e){}
+
+/* ---- ko'z shakli (x: -1..1, t: 0..1) ---- */
+const sn=(t,p)=>Math.pow(Math.max(0,Math.sin(Math.PI*t)),p);
+const lerp=(a,b,k)=>a+(b-a)*k;
+const Uo=t=>0.36*sn(Math.pow(t,0.85),0.85)+0.05*t;
+const Lo=t=>-0.30*sn(Math.pow(t,1.15),0.9)+0.05*t;
+const Cl=t=>-0.08*sn(t,1)+0.05*t;
+const crease=t=>Uo(t)+0.12+0.07*sn(t,1);
+let o=0,eU=0,eL=0;
+const U=t=>lerp(Cl(t),Uo(t),eU), Lw=t=>lerp(Cl(t),Lo(t),eL);
+
+/* ---- statik nuqtalar ---- */
+const R=0.34,IX=-0.2,IY=0.07;
+const hl=(x,y)=>Math.hypot(x-0.32,y-0.34)<0.2||Math.hypot(x+0.4,y+0.38)<0.07;
+const iris=[];
+for(let i=0;i<1100;i++){const r=Math.sqrt(rnd())*0.4,a=rnd()*TAU,x=r*Math.cos(a),y=r*Math.sin(a);
+  if(hl(x,y))continue;iris.push([x*R,y*R,r0*1.15,1])}
+for(let i=0;i<3700;i++){
+  const r=0.38+Math.sqrt(rnd())*0.62,a=rnd()*TAU,q=(r-0.38)/0.62;
+  const fib=0.5+0.5*Math.sin(a*26+2.2*Math.sin(a*5+1));
+  const light=Math.max(0,Math.cos(a-3.9))*0.45*(1-q*0.4);
+  let k=0.28+0.45*fib+0.3*Math.pow(1-q,2)-light*0.35;
+  if(r>0.88)k=0.6+0.4*(r-0.88)/0.12;
+  const x=r*Math.cos(a),y=r*Math.sin(a);
+  if(Math.hypot(x-0.3,y-0.5)<0.4)k*=0.6;
+  if(hl(x,y))continue;
+  k=Math.min(1,Math.max(0.12,k));
+  if(rnd()<k)iris.push([x*R,y*R,r0*(0.55+0.45*k),0.45+0.55*k]);
+}
+const sclera=[];
+for(let i=0;i<3500;i++){
+  const t=rnd(),v=rnd(),x=2*t-1,y=lerp(Lo(t),Uo(t),v);
+  if(Math.hypot(x-IX,y-IY)<R*1.04)continue;
+  const e1=t<0.28?Math.pow(1-t/0.28,1.3):0,e2=t>0.72?Math.pow((t-0.72)/0.28,1.5)*0.8:0;
+  const d=Math.min(1,0.03+e1*0.95+e2+Math.pow(v,3.5)*0.9+Math.pow(1-v,5)*0.35);
+  if(rnd()<d*0.9)sclera.push([t,v,r0*(0.45+0.35*d),0.35+0.6*d]);
+}
+const topPts=[],under=[],nose=[];
+for(let i=0;i<1500;i++){const t=0.02+0.96*rnd(),u=rnd();
+  if(rnd()<Math.pow(1-u,1.4)*(0.25+0.75*sn(t,0.5)))topPts.push([t,u,r0*(0.5+0.5*(1-u)),0.3+0.5*(1-u)])}
+for(let i=0;i<700;i++){const t=rnd(),u=rnd();
+  if(rnd()<Math.pow(1-u,2)*0.6*(0.3+sn(t,0.6)))under.push([t,u,r0*0.5,0.3+0.4*(1-u)])}
+for(let i=0;i<260;i++)nose.push([-1.1+(rnd()+rnd()+rnd()-1.5)*0.22,-0.04+(rnd()+rnd()+rnd()-1.5)*0.22,r0*0.45,0.25+0.3*rnd()]);
+const up=[],lo=[];
+for(let i=0;i<46;i++){const t=0.04+0.94*i/45;
+  up.push({t,len:(0.12+0.30*sn(Math.pow(t,0.8),0.8))*(0.8+0.4*rnd()),j:(rnd()-0.5)*0.22})}
+for(let i=0;i<24;i++){const t=0.15+0.8*i/23;
+  lo.push({t,len:(0.05+0.09*sn(t,0.7))*(0.8+0.4*rnd()),j:(rnd()-0.5)*0.2})}
+
+/* ---- chizish ---- */
+let cap=null; // null bo'lmasa, nuqtalar chizilmaydi, faqat yig'iladi
+function dot(x,y,r,a){
+  if(cap){cap.push([cx+x*S,cy-y*S,r,a]);return}
+  ctx.globalAlpha=a;ctx.beginPath();ctx.arc(cx+x*S,cy-y*S,r,0,TAU);ctx.fill()
+}
+function draw(now){
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);ctx.fillStyle=ink;
+  eU=o;eL=Math.pow(o,1.3);
+  const ox=0.025*Math.sin(now/1900)*o,oy=0.012*Math.sin(now/1300+1)*o;
+  for(const p of nose)dot(p[0],p[1],p[2],p[3]);
+  for(const p of topPts){const u=U(p[0]);dot(2*p[0]-1,u+p[1]*(crease(p[0])-u),p[2],p[3])}
+  for(let i=0;i<=90;i++){const t=0.03+0.94*i/90;dot(2*t-1,crease(t),r0*0.6,0.6*(0.5+0.5*sn(t,0.5)))}
+  for(const p of under)dot(2*p[0]-1,Lw(p[0])-p[1]*0.1*(0.4+sn(p[0],1)),p[2],p[3]);
+  if(o>0.02){
+    for(const p of sclera){const t=p[0];dot(2*t-1,lerp(Lw(t),U(t),p[1]),p[2],p[3])}
+    for(const p of iris){
+      const X=IX+ox+p[0],Y=IY+oy+p[1],t=(X+1)/2;
+      if(t<=0||t>=1)continue;
+      if(Y>U(t)-0.01||Y<Lw(t)+0.01)continue;
+      dot(X,Y,p[2],p[3]);
+    }
+  }
+  for(let i=0;i<=150;i++){const t=i/150;dot(2*t-1,U(t),r0*(0.9+0.8*sn(t,0.5)),1)}
+  if(o>0.02)for(let i=0;i<=90;i++){const t=i/90;dot(2*t-1,Lw(t),r0*0.75,0.85)}
+  for(const l of up){
+    const ao=(105-85*l.t)*D+l.j,ac=(-115+75*l.t)*D+l.j*0.6;
+    const ang=lerp(ac,ao,o),cu=lerp(0.04,-0.045,o);
+    let x=2*l.t-1,y=U(l.t)+0.004;
+    for(let k=0;k<=13;k++){
+      const th=ang+cu*k;x+=Math.cos(th)*l.len/13;y+=Math.sin(th)*l.len/13;
+      dot(x,y,r0*(1.3-0.95*k/13),0.95-0.35*k/13);
+    }
+  }
+  if(o>0.05)for(const l of lo){
+    const ang=(-105+55*l.t)*D+l.j;let x=2*l.t-1,y=Lw(l.t);
+    for(let k=0;k<=7;k++){
+      const th=ang+0.04*k;x+=Math.cos(th)*l.len/8;y+=Math.sin(th)*l.len/8;
+      dot(x,y,r0*(0.95-0.6*k/8),o*(0.9-0.4*k/8));
+    }
+  }
+  ctx.globalAlpha=1;
+}
+
+/* ---- yozuv uchun nishon nuqtalar ---- */
+function buildTargets(n){
+  const m=document.createElement('canvas');m.width=W;m.height=H;
+  const c=m.getContext('2d',{willReadFrequently:true});
+  const fs=Math.min(S*1.15,W*0.5),capH=fs*0.72;
+  c.font='900 '+fs+'px "Arial Black",Arial,Helvetica,sans-serif';
+  try{c.letterSpacing=(fs*0.05)+'px'}catch(e){}
+  c.textAlign='center';c.textBaseline='alphabetic';c.fillStyle='#000';
+  c.fillText(TEXT,cx,cy+capH/2);
+  const wd=c.measureText(TEXT).width;
+  const x0=Math.max(0,Math.floor(cx-wd/2-4)),x1=Math.min(W,Math.ceil(cx+wd/2+4));
+  const y0=Math.max(0,Math.floor(cy-capH/2-6)),y1=Math.min(H,Math.ceil(cy+capH/2+6));
+  const bw=x1-x0,bh=y1-y0,data=c.getImageData(x0,y0,bw,bh).data,out=[];
+  let tries=0;
+  while(out.length<n&&tries<n*80){tries++;
+    const px=Math.floor(Math.random()*bw),py=Math.floor(Math.random()*bh);
+    if(data[(py*bw+px)*4+3]>128)out.push([x0+px+Math.random(),y0+py+Math.random()]);
+  }
+  while(out.length<n)out.push(out.length?out[(Math.random()*out.length)|0]:[cx,cy]);
+  return out;
+}
+
+/* ---- parchalanish va yig'ilish ---- */
+let parts=[],pStart=0;
+const GT=3200; // yig'ilish boshlanadigan vaqt (ms)
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const outCubic=t=>1-Math.pow(1-t,3);
+function disintegrate(now){
+  cap=[];draw(now);const dots=cap;cap=null;
+  const targets=buildTargets(dots.length);
+  parts=dots.map(d=>{
+    const dx=d[0]-cx,dy=d[1]-cy,l=Math.hypot(dx,dy)||1,m=S*(0.15+0.8*rnd()*rnd());
+    const ang=rnd()*TAU,rr=S*0.3*rnd();
+    return{x0:d[0],y0:d[1],r:d[2],a:d[3],
+      ex:d[0]+dx/l*m*0.6+S*0.35*(0.4+rnd())+Math.cos(ang)*rr,
+      ey:d[1]+dy/l*m*0.6-S*0.18*(0.4+rnd())+Math.sin(ang)*rr,
+      d:Math.min(1,Math.max(0,(d[0]-(cx-S))/(2*S)))*900+rnd()*400,
+      g:rnd()*800,gd:1500+rnd()*600,s:rnd(),
+      key:d[0]+(rnd()-0.5)*S*0.5,tx:0,ty:0};
+  });
+  parts.sort((a,b)=>a.key-b.key);
+  targets.sort((a,b)=>a[0]-b[0]);
+  parts.forEach((p,i)=>{p.tx=targets[i][0];p.ty=targets[i][1]});
+  pStart=now;phase=1;
+}
+function drawParticles(now){
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);ctx.fillStyle=ink;
+  const T=now-pStart,rt=Math.max(0.8,r0*0.75);let done=true;
+  for(const p of parts){
+    const t=T-p.d,k=t<=0?0:outCubic(Math.min(t/1400,1));
+    let x=lerp(p.x0,p.ex,k),y=lerp(p.y0,p.ey,k);
+    const fa=k*0.012*S;
+    x+=Math.sin(now/500+p.s*9)*fa;y+=Math.cos(now/430+p.s*7)*fa;
+    let e=0;const tg=(T-GT-p.g)/p.gd;
+    if(tg>0){
+      e=ease(Math.min(tg,1));if(tg<1)done=false;
+      const dx=p.tx-x,dy=p.ty-y,sw=Math.sin(Math.PI*e)*0.25*(p.s-0.5)*2;
+      x=lerp(x,p.tx,e)-dy*sw;y=lerp(y,p.ty,e)+dx*sw;
+    }else done=false;
+    ctx.globalAlpha=lerp(p.a,0.9,e);
+    ctx.beginPath();ctx.arc(x,y,lerp(p.r,rt,e),0,TAU);ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  if(done&&phase===1)phase=2;
+}
+
+/* ---- animatsiya ---- */
+let anim=null,target=0,nextBlink=Infinity,breakAt=Infinity;
+function animateTo(to,dur,delay,next){anim={from:o,to,start:performance.now()+(delay||0),dur,next}}
+function afterOpen(){nextBlink=performance.now()+1800}
+function restart(){phase=0;o=0;target=1;anim=null;breakAt=Infinity;nextBlink=Infinity;animateTo(1,1700,700,afterOpen)}
+target=1;animateTo(1,1700,1600,afterOpen);
+cv.addEventListener('click',()=>{
+  if(phase===0){target=1-target;animateTo(target,target?1500:500,0)}
+  else if(phase===2)restart();
+});
+addEventListener('keydown',e=>{
+  if(e.key!=='Enter')return;
+  if(phase===0&&o>0.85){anim=null;disintegrate(performance.now())}
+  else if(phase===2)restart();
+});
+function frame(now){
+  if(phase===0){
+    if(anim){
+      const p=Math.min(Math.max((now-anim.start)/anim.dur,0),1);
+      o=anim.from+(anim.to-anim.from)*ease(p);
+      if(p>=1){const nx=anim.next;anim=null;if(nx)nx()}
+    }
+    draw(now);
+    if(!anim&&target===1){
+      if(now>breakAt)disintegrate(now);
+      else if(now>nextBlink){nextBlink=now+2800+Math.random()*1500;animateTo(0,130,0,()=>animateTo(1,230,0))}
+    }
+  }else drawParticles(now);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
